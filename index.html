@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My Flashcards</title>
+<style>
+  :root{
+    --blue:#4255ff; --blue-dark:#3a4ad9; --ink:#2e3856; --muted:#939bb4;
+    --line:#e2e6ee; --bg:#f6f7fb; --star:#4255ff; --orange:#ff8a00;
+    --green:#22b07d; --red:#e7503a; --card-shadow:0 6px 24px rgba(46,56,86,.12);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:840px;margin:0 auto;padding:24px 18px 90px}
+  h1{font-size:24px;margin:0 0 14px}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:13px}
+  button{font-family:inherit}
+
+  /* set bar */
+  .setbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+  select#setSelect{flex:1;min-width:180px;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px;background:#fff;color:var(--ink);font-weight:700}
+  .mini{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 13px;cursor:pointer;color:var(--ink);font-size:14px;white-space:nowrap}
+  .mini:hover{background:#eef0f6}
+  .mini.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+
+  /* tabs */
+  .tabs{display:flex;gap:6px;background:#eceef5;padding:5px;border-radius:12px;margin-bottom:20px}
+  .tab{flex:1;border:none;background:none;padding:11px;border-radius:9px;cursor:pointer;font-size:15px;font-weight:700;color:var(--muted)}
+  .tab.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+
+  .panel{display:none}
+  .panel.on{display:block}
+
+  /* flashcard */
+  .card-stage{perspective:1600px}
+  .card{position:relative;width:100%;height:420px;border-radius:16px;cursor:pointer;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+  .card.flipped{transform:rotateX(180deg)}
+  .face{position:absolute;inset:0;background:#fff;border-radius:16px;box-shadow:var(--card-shadow);display:flex;align-items:center;justify-content:center;padding:60px 44px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .face.back{transform:rotateX(180deg)}
+  .face .text{font-size:32px;line-height:1.5;text-align:center}
+  .face .text b{font-weight:800}
+  .face.back .text{font-size:25px}
+  .ipa{position:absolute;bottom:24px;left:0;right:0;text-align:center;font-size:21px;color:var(--blue);font-family:"SF Mono",Menlo,Consolas,monospace;letter-spacing:.5px}
+  .ipa b{color:var(--red)}
+  .ipa .sec{color:var(--blue)}
+  .term-ipa{font-size:13px;color:#6b74c9;font-family:"SF Mono",Menlo,Consolas,monospace;margin-top:3px}
+  .term-ipa b{color:var(--red)}
+  .term-ipa .sec{color:var(--blue)}
+  .stress{color:var(--red);font-weight:800;border-bottom:2px solid var(--red);border-radius:1px}
+  .hint{position:absolute;top:16px;left:20px;font-size:11px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+  .card-tools{position:absolute;top:14px;right:18px;display:flex;gap:14px;z-index:3}
+  .icon-btn{background:none;border:none;cursor:pointer;padding:4px;color:var(--ink);display:inline-flex;border-radius:8px}
+  .icon-btn:hover{background:#eef0f6}
+  .icon-btn.star.on svg{fill:var(--star);stroke:var(--star)}
+  .icon-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+
+  .controls{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 6px}
+  .track{display:flex;align-items:center;gap:10px;color:var(--blue);font-weight:700;font-size:14px}
+  .toggle{width:46px;height:26px;border-radius:20px;background:#d4d9e6;position:relative;cursor:pointer;transition:background .2s;border:none}
+  .toggle::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .toggle.on{background:var(--blue)}
+  .toggle.on::after{left:23px}
+  .nav{display:flex;align-items:center;gap:12px}
+  .round{width:54px;height:44px;border-radius:26px;border:none;background:#eef0f6;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--ink);transition:background .15s}
+  .round:hover{background:#e2e6f0}
+  .round.play{background:var(--blue);color:#fff;width:46px}
+  .round svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4}
+  .round.play svg{fill:#fff;stroke:none;width:18px}
+  .counter{font-size:16px;min-width:74px;text-align:center;font-variant-numeric:tabular-nums}
+  .extra{display:flex;gap:10px}
+  .progress{height:4px;background:var(--line);border-radius:4px;margin:14px 2px 0;overflow:hidden}
+  .progress>div{height:100%;background:var(--ink);width:0;transition:width .3s}
+
+  /* list */
+  .listhead{display:flex;align-items:center;justify-content:space-between;margin:40px 2px 6px}
+  .listhead h2{color:var(--orange);margin:0;font-size:19px}
+  .list-sub{color:var(--muted);font-size:13px;margin:0 2px 14px}
+  .row{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(46,56,86,.06);padding:20px 22px;margin-bottom:12px;display:flex;gap:18px;align-items:flex-start;position:relative}
+  .term-col{flex:0 0 42%;display:flex;align-items:center;gap:10px}
+  .term-col .termwrap{flex:1}
+  .term-col .term{font-size:16px}
+  .term-tools{display:flex;gap:10px;flex-shrink:0}
+  .row .def{flex:1;font-size:16px;color:#46506e;border-left:1px solid var(--line);padding-left:18px;padding-right:34px}
+  .row.def-hidden .def{display:none}
+  .row.def-hidden .term-col{flex:1}
+  .row .term b{font-weight:800}
+  .row-edit{position:absolute;top:13px;right:14px}
+  .add-fab{display:inline-flex;align-items:center;gap:8px;border:1px dashed var(--line);background:#fff;border-radius:12px;padding:14px 18px;cursor:pointer;color:var(--blue);font-weight:700;width:100%;justify-content:center;margin-top:4px}
+  .listbar{display:flex;gap:12px;justify-content:center;margin-top:20px}
+  .pill{border:1px solid var(--line);background:#fff;border-radius:28px;padding:13px 24px;font-size:15px;font-weight:700;cursor:pointer;color:var(--ink)}
+  .pill.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+  .pill:hover{filter:brightness(.97)}
+
+  /* quiz + test */
+  .qcard{background:#fff;border-radius:16px;box-shadow:var(--card-shadow);padding:36px 32px;min-height:320px;display:flex;flex-direction:column}
+  .qprompt{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:14px}
+  .qterm{font-size:28px;font-weight:700;line-height:1.5;margin-bottom:26px}
+  .qterm b{font-weight:800}
+  .opts{display:grid;gap:12px}
+  .opt{text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:16px 18px;font-size:16px;cursor:pointer;color:var(--ink);transition:.12s}
+  .opt:hover{border-color:#c3cae0}
+  .opt.correct{border-color:var(--green);background:#e9f9f2}
+  .opt.wrong{border-color:var(--red);background:#fdecea}
+  .opt:disabled{cursor:default}
+  .qbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-size:14px;color:var(--muted)}
+  .qbar .score{font-weight:700;color:var(--ink)}
+  .tinput{width:100%;border:2px solid var(--line);border-radius:12px;padding:16px 18px;font-size:18px;font-family:inherit;margin-bottom:14px}
+  .tinput:focus{outline:none;border-color:var(--blue)}
+  .feedback{font-size:16px;font-weight:700;min-height:24px;margin-bottom:8px}
+  .feedback.ok{color:var(--green)}
+  .feedback.no{color:var(--red)}
+  .answer-was{color:var(--muted);font-weight:400;font-size:14px}
+  .qfoot{margin-top:auto;display:flex;gap:10px;justify-content:flex-end;padding-top:20px}
+  .result{text-align:center;padding:40px 20px}
+  .result .big{font-size:46px;font-weight:800;color:var(--blue)}
+  .scoreline{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:18px 0 6px}
+  .scoreline>div{height:100%;background:var(--green)}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(20,24,40,.45);display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+  .modal-bg.open{display:flex}
+  .modal{background:#fff;border-radius:16px;width:100%;max-width:560px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow:auto}
+  .modal h3{margin:0 0 6px}
+  .modal label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  .modal textarea,.modal input:not([type=radio]):not([type=checkbox]),.modal select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:15px;font-family:inherit;resize:vertical}
+  .modal input[type=radio],.modal input[type=checkbox]{width:16px;height:16px;flex:none;margin:0}
+  .modal .opts-row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--ink)}
+  .modal .opts-row label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--ink);white-space:nowrap}
+  .modal #customDelim{width:60px!important}
+  .row-btns{display:flex;gap:10px;justify-content:space-between;margin-top:22px}
+  .modal small{color:var(--muted)}
+  .preview{background:var(--bg);border-radius:10px;padding:12px;font-size:13px;color:var(--muted);margin-top:10px;max-height:140px;overflow:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="appTitle">My Flashcards</h1>
+
+  <!-- SET BAR -->
+  <div class="setbar">
+    <select id="setSelect"></select>
+    <button class="mini" id="newSet">＋ 새 단어장</button>
+    <button class="mini" id="renameSet">이름변경</button>
+    <button class="mini" id="delSet">삭제</button>
+    <button class="mini primary" id="importBtn">⬇ 가져오기</button>
+  </div>
+
+  <!-- DATA / BACKUP BAR -->
+  <div class="setbar" style="margin-top:-6px">
+    <span style="font-size:13px;color:var(--muted)">백업:</span>
+    <button class="mini" id="exportJson">⬆ JSON 내보내기</button>
+    <button class="mini" id="importJson">⬇ JSON 불러오기</button>
+    <button class="mini" id="autosaveBtn">🔗 파일 자동저장</button>
+    <input type="file" id="importJsonFile" accept="application/json,.json" style="display:none">
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab on" data-mode="study">학습</button>
+    <button class="tab" data-mode="quiz">객관식</button>
+    <button class="tab" data-mode="test">받아쓰기</button>
+  </div>
+
+  <!-- STUDY PANEL -->
+  <div class="panel on" id="panel-study">
+    <p class="sub">카드 클릭 = 뒤집기 · ← → 이동 · Space 뒤집기 · S 듣기</p>
+    <div class="card-stage">
+      <div class="card" id="card">
+        <div class="face front">
+          <span class="hint">TERM</span>
+          <div class="card-tools">
+            <button class="icon-btn" id="ipaCur" title="강세·발음 보기" style="font-weight:800;font-size:15px;width:26px;justify-content:center">ˈα</button>
+            <button class="icon-btn" id="editCur" title="편집"><svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg></button>
+            <button class="icon-btn" id="speakCur" title="읽기"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8a5 5 0 010 8"/></svg></button>
+            <button class="icon-btn star" id="starCur" title="즐겨찾기"><svg viewBox="0 0 24 24"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></button>
+          </div>
+          <div class="text" id="frontText"></div>
+          <div class="ipa" id="ipaLine"></div>
+        </div>
+        <div class="face back"><span class="hint">DEFINITION</span><div class="text" id="backText"></div></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="track"><span>Track progress</span><button class="toggle" id="trackToggle"></button></div>
+      <div class="nav">
+        <button class="round" id="prev"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="counter" id="counter">1 / 1</span>
+        <button class="round" id="next"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+        <button class="round play" id="play"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg></button>
+      </div>
+      <div class="extra">
+        <button class="round" id="shuffle" title="셔플"><svg viewBox="0 0 24 24"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
+        <button class="round" id="fs" title="전체화면"><svg viewBox="0 0 24 24"><path d="M8 3H3v5"/><path d="M21 8V3h-5"/><path d="M16 21h5v-5"/><path d="M3 16v5h5"/></svg></button>
+      </div>
+    </div>
+    <div class="progress"><div id="progBar"></div></div>
+
+    <div class="listhead"><h2>Still learning <span id="learnCount">(0)</span></h2></div>
+    <p class="list-sub">You've started learning these terms. Keep it up!</p>
+    <div id="list"></div>
+    <button class="add-fab" id="addCard">＋ 카드 추가</button>
+    <div class="listbar">
+      <button class="pill" id="toggleDefs">Hide definitions</button>
+      <button class="pill" id="fetchAllIPA">🔤 강세 일괄 가져오기</button>
+    </div>
+  </div>
+
+  <!-- QUIZ PANEL -->
+  <div class="panel" id="panel-quiz">
+    <div id="quizArea"></div>
+  </div>
+
+  <!-- TEST PANEL -->
+  <div class="panel" id="panel-test">
+    <div id="testArea"></div>
+  </div>
+</div>
+
+<!-- CARD EDITOR -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3 id="modalTitle">카드 편집</h3>
+    <label>TERM (앞면) — <small>**별표**로 감싸면 굵게</small></label>
+    <textarea id="fTerm" rows="2"></textarea>
+    <label>DEFINITION (뒷면 / 뜻)</label>
+    <textarea id="fDef" rows="3"></textarea>
+    <div class="row-btns">
+      <button class="pill" id="delCard" style="color:#d23b3b">삭제</button>
+      <div style="display:flex;gap:10px">
+        <button class="pill" id="cancelEdit">취소</button>
+        <button class="pill primary" id="saveEdit">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT -->
+<div class="modal-bg" id="importBg">
+  <div class="modal">
+    <h3>단어·뜻 한 번에 가져오기</h3>
+    <small>한 줄에 하나씩. 단어와 뜻 사이를 구분자로 나눕니다. (엑셀에서 복사하면 탭으로 붙습니다)</small>
+    <label>구분자</label>
+    <div class="opts-row">
+      <label><input type="radio" name="delim" value="tab" checked> 탭 (엑셀 복사)</label>
+      <label><input type="radio" name="delim" value=","> 쉼표 ,</label>
+      <label><input type="radio" name="delim" value=";"> 세미콜론 ;</label>
+      <label><input type="radio" name="delim" value="custom"> 직접: <input id="customDelim" style="width:60px" placeholder="-"></label>
+    </div>
+    <div class="opts-row" style="margin-top:12px">
+      <label><input type="checkbox" id="swapCols"> 순서 바꾸기 (뜻 → 단어)</label>
+      <label>대상:
+        <select id="importTarget" style="width:auto;display:inline-block">
+          <option value="append">현재 단어장에 추가</option>
+          <option value="new">새 단어장으로</option>
+        </select>
+      </label>
+    </div>
+    <label>붙여넣기</label>
+    <textarea id="importText" rows="8" placeholder="out of reach&#9;능력 밖의&#10;so-called&#9;소위, 이른바"></textarea>
+    <div class="preview" id="importPreview">미리보기: 0개</div>
+    <div class="row-btns">
+      <button class="pill" id="cancelImport">취소</button>
+      <button class="pill primary" id="doImport">가져오기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Data model ----------
+const KEY = "flashcards_v2";
+const OLD_KEY = "flashcards_v1";
+const HAD_LS = localStorage.getItem(KEY)!=null;  // was there saved data at startup?
+const DEFAULTS = [
+  { term:"Buying a luxury penthouse is **out of reach** for me.", def:"능력 밖의, 손에 닿지 않는", star:true },
+  { term:"costing close to", def:"~에 가까운 가격인 (Having a price almost a certain amount)", star:true },
+  { term:"This is their **so-called** expert opinion.", def:"소위, 이른바 (회의적 뉘앙스)", star:true },
+  { term:"buzzing", def:"왁자지껄한, 활기 넘치는 (full of excitement/noise)", star:true },
+];
+let uid = 1; const nid = () => "s" + (uid++) + "_" + (state ? state.sets.length : 0);
+
+let state = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){}
+  // migrate v1 if present
+  let cards = DEFAULTS.map(c=>({...c}));
+  try{
+    const old = JSON.parse(localStorage.getItem(OLD_KEY));
+    if(old && old.cards && old.cards.length) cards = old.cards;
+  }catch(e){}
+  return { sets:[{ id:"s0", name:"기본 단어장", cards }], current:"s0", idx:0, track:false, showDefs:true, mode:"study" };
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); scheduleAutoSave(); mirrorIDB(); }
+function curSet(){ return state.sets.find(s=>s.id===state.current) || state.sets[0]; }
+function cards(){ return curSet().cards; }
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const bold = t => esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+const plain = t => t.replace(/\*\*(.+?)\*\*/g,"$1");
+const esc = t => t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const norm = t => plain(t).trim().toLowerCase().replace(/\s+/g," ");
+function shuffleArr(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+// ---------- Set bar ----------
+function renderSets(){
+  const sel = $("#setSelect");
+  sel.innerHTML = state.sets.map(s=>`<option value="${s.id}">${esc(s.name)} (${s.cards.length})</option>`).join("");
+  sel.value = state.current;
+}
+$("#setSelect").onchange = e => { state.current=e.target.value; state.idx=0; save(); refreshAll(); };
+$("#newSet").onclick = () => {
+  const name = prompt("새 단어장 이름:", "단어장 " + (state.sets.length+1));
+  if(!name) return;
+  const id = nid();
+  state.sets.push({ id, name, cards:[] });
+  state.current = id; state.idx=0; save(); refreshAll();
+};
+$("#renameSet").onclick = () => {
+  const name = prompt("단어장 이름 변경:", curSet().name);
+  if(name){ curSet().name=name; save(); renderSets(); }
+};
+$("#delSet").onclick = () => {
+  if(state.sets.length===1){ alert("단어장이 하나뿐이라 삭제할 수 없어요."); return; }
+  if(!confirm(`"${curSet().name}" 단어장을 삭제할까요?`)) return;
+  state.sets = state.sets.filter(s=>s.id!==state.current);
+  state.current = state.sets[0].id; state.idx=0; save(); refreshAll();
+};
+
+// ---------- Tabs ----------
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("on"));
+  t.classList.add("on");
+  const m = t.dataset.mode; state.mode=m; save();
+  ["study","quiz","test"].forEach(p=>$("#panel-"+p).classList.toggle("on",p===m));
+  if(m==="quiz") startQuiz();
+  if(m==="test") startTest();
+});
+
+// ---------- Flashcard ----------
+const card = $("#card");
+function renderCard(){
+  const c = cards()[state.idx];
+  if(!c){ $("#frontText").textContent="(카드 없음) ＋로 추가하세요"; $("#backText").textContent=""; $("#ipaLine").innerHTML=""; $("#counter").textContent="0 / 0"; $("#progBar").style.width="0"; return; }
+  $("#frontText").innerHTML = termHTML(c);
+  $("#backText").innerHTML = bold(c.def);
+  $("#ipaLine").innerHTML = c.ipa ? fmtIPA(c.ipa) : "";
+  card.classList.remove("flipped");
+  $("#counter").textContent = (state.idx+1)+" / "+cards().length;
+  $("#starCur").classList.toggle("on", !!c.star);
+  $("#progBar").style.width = ((state.idx+1)/cards().length*100)+"%";
+}
+card.onclick = e => { if(e.target.closest(".card-tools")) return; if(cards().length) card.classList.toggle("flipped"); };
+function go(d){ if(!cards().length) return; state.idx=(state.idx+d+cards().length)%cards().length; renderCard(); save(); }
+$("#prev").onclick=()=>go(-1); $("#next").onclick=()=>go(1);
+$("#starCur").onclick=()=>{ const c=cards()[state.idx]; if(!c)return; c.star=!c.star; $("#starCur").classList.toggle("on",c.star); renderList(); save(); };
+
+function speak(text){
+  if(!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(plain(text)); u.lang="en-US"; u.rate=.95; speechSynthesis.speak(u);
+}
+$("#speakCur").onclick=()=>{ if(cards()[state.idx]) speak(cards()[state.idx].term); };
+
+// ---------- Pronunciation / stress ----------
+// Keep the original spelling; highlight the stressed syllable in red.
+// Stress position is derived from the dictionary IPA and mapped onto the word.
+function fmtIPA(ipa){ return esc(ipa).replace(/ˈ/g,"<b>ˈ</b>").replace(/ˌ/g,'<span class="sec">ˌ</span>'); }
+
+const IPA_VOWEL=/[iɪeɛæaɑɒɔoʊuʌəɜɝɚyøœɐ]/i;
+const ORTHO_VOWEL=/[aeiouy]/i;
+// Which orthographic syllable carries primary stress -> wrap it in <span class="stress">
+function highlightWord(word, ipa){
+  if(!ipa) return word;
+  // 1) find primary-stress nucleus index in the IPA
+  let nuclei=0, stressIdx=-1, pending=false, inV=false;
+  for(const ch of ipa){
+    if(ch==="ˈ"){ pending=true; inV=false; continue; }
+    if(ch==="ˌ"){ inV=false; continue; }
+    if(IPA_VOWEL.test(ch)){ if(!inV){ if(pending){ stressIdx=nuclei; pending=false; } nuclei++; inV=true; } }
+    else inV=false;
+  }
+  // 2) split the spelling into vowel-group nuclei (≈ syllables)
+  const nu=[]; let st=-1;
+  for(let k=0;k<word.length;k++){
+    if(ORTHO_VOWEL.test(word[k])){ if(st<0) st=k; }
+    else if(st>=0){ nu.push([st,k]); st=-1; }
+  }
+  if(st>=0) nu.push([st,word.length]);
+  if(nu.length<2 || stressIdx<0) return word; // monosyllable / unknown -> nothing to mark
+  const idx=Math.min(stressIdx, nu.length-1), cur=nu[idx];
+  const s=(idx===0)?0:Math.ceil((nu[idx-1][1]+cur[0])/2);
+  const e=(idx===nu.length-1)?word.length:Math.floor((cur[1]+nu[idx+1][0])/2);
+  return word.slice(0,s)+'<span class="stress">'+word.slice(s,e)+'</span>'+word.slice(e);
+}
+// Render a term keeping spelling, applying **manual bold** and stress highlight.
+function renderTermHTML(term, pron){
+  if(!pron) return bold(term);
+  let pi=0;
+  const s=term.replace(/\*\*([\s\S]+?)\*\*/g,"$1");
+  const out=s.split(/([A-Za-z][A-Za-z'’]*)/).map(tok=>{
+    if(/^[A-Za-z][A-Za-z'’]*$/.test(tok)){ const p=pron[pi++]; return p?highlightWord(tok,p.ipa):tok; }
+    return esc(tok);
+  }).join("");
+  return out.replace(//g,"<b>").replace(//g,"</b>");
+}
+function termHTML(c){ return c.pron ? renderTermHTML(c.term, c.pron) : bold(c.term); }
+
+async function fetchPron(term){
+  const words=plain(term).toLowerCase().replace(/[^a-z'’\s]/g," ").split(/\s+/).filter(w=>w && /[a-z]/.test(w)).slice(0,8);
+  const pron=[];
+  for(const w of words){
+    let ipa="";
+    try{
+      const r=await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(w));
+      if(r.ok){ const j=await r.json();
+        for(const e of j){ if(e.phonetic){ ipa=e.phonetic; break; } if(e.phonetics){ const f=e.phonetics.find(p=>p.text); if(f){ ipa=f.text; break; } } }
+      }
+    }catch(e){}
+    pron.push({w, ipa});
+  }
+  return pron;
+}
+async function loadPron(c){ c.pron=await fetchPron(c.term); c.ipa=c.pron.map(p=>p.ipa).filter(Boolean).join("  "); }
+
+$("#ipaCur").onclick=async()=>{
+  const c=cards()[state.idx]; if(!c) return;
+  $("#ipaLine").innerHTML='<span style="color:var(--muted);font-size:14px">발음·강세 불러오는 중…</span>';
+  await loadPron(c); save(); renderCard(); renderList();
+};
+$("#fetchAllIPA").onclick=async()=>{
+  const todo=cards().filter(c=>!c.pron && plain(c.term).trim());
+  if(!todo.length){ alert("이미 모두 가져왔거나 가져올 카드가 없어요."); return; }
+  if(!confirm(todo.length+"개 카드의 강세를 가져올까요?\n(인터넷 필요, 잠시 걸릴 수 있어요)")) return;
+  const btn=$("#fetchAllIPA"); btn.disabled=true;
+  for(let i=0;i<todo.length;i++){ btn.textContent=`가져오는 중… ${i+1}/${todo.length}`; await loadPron(todo[i]); save(); }
+  btn.disabled=false; btn.textContent="🔤 강세 일괄 가져오기";
+  renderCard(); renderList(); alert("완료! 강세를 표시했어요.");
+};
+
+$("#shuffle").onclick=()=>{ curSet().cards=shuffleArr(cards()); state.idx=0; renderCard(); renderList(); save(); };
+let playing=null;
+$("#play").onclick=()=>{
+  if(playing){clearInterval(playing);playing=null;return;}
+  playing=setInterval(()=>{ if(!card.classList.contains("flipped"))card.classList.add("flipped"); else {card.classList.remove("flipped");go(1);} },1800);
+};
+$("#fs").onclick=()=>{ if(!document.fullscreenElement)document.documentElement.requestFullscreen(); else document.exitFullscreen(); };
+function syncTrack(){ $("#trackToggle").classList.toggle("on",state.track); }
+$("#trackToggle").onclick=()=>{ state.track=!state.track; syncTrack(); save(); };
+
+// ---------- List ----------
+function renderList(){
+  const list=$("#list"); list.innerHTML="";
+  cards().forEach((c,i)=>{
+    const row=document.createElement("div");
+    row.className="row"+(state.showDefs?"":" def-hidden");
+    row.innerHTML=`
+      <div class="term-col">
+        <div class="termwrap">
+          <div class="term">${termHTML(c)}</div>
+          ${c.ipa?`<div class="term-ipa">${fmtIPA(c.ipa)}</div>`:""}
+        </div>
+        <div class="term-tools">
+          <button class="icon-btn star ${c.star?"on":""}" data-star="${i}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/></svg></button>
+          <button class="icon-btn" data-speak="${i}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8a5 5 0 010 8"/></svg></button>
+        </div>
+      </div>
+      <div class="def">${bold(c.def)}</div>
+      <button class="icon-btn row-edit" data-edit="${i}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg></button>`;
+    list.appendChild(row);
+  });
+  $("#learnCount").textContent="("+cards().length+")";
+  list.querySelectorAll("[data-star]").forEach(b=>b.onclick=()=>{const i=+b.dataset.star;cards()[i].star=!cards()[i].star;renderList();renderCard();save();});
+  list.querySelectorAll("[data-speak]").forEach(b=>b.onclick=()=>speak(cards()[+b.dataset.speak].term));
+  list.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEditor(+b.dataset.edit));
+}
+$("#toggleDefs").onclick=()=>{ state.showDefs=!state.showDefs; $("#toggleDefs").textContent=state.showDefs?"Hide definitions":"Show definitions"; renderList(); save(); };
+
+// ---------- Card editor ----------
+let editIdx=null;
+function openEditor(i){
+  editIdx=i; const isNew=i===null;
+  $("#modalTitle").textContent=isNew?"카드 추가":"카드 편집";
+  $("#delCard").style.display=isNew?"none":"";
+  $("#fTerm").value=isNew?"":cards()[i].term;
+  $("#fDef").value=isNew?"":cards()[i].def;
+  $("#modalBg").classList.add("open"); $("#fTerm").focus();
+}
+function closeEditor(){ $("#modalBg").classList.remove("open"); editIdx=null; }
+$("#addCard").onclick=()=>openEditor(null);
+$("#editCur").onclick=()=>{ if(cards().length)openEditor(state.idx); };
+$("#cancelEdit").onclick=closeEditor;
+$("#modalBg").onclick=e=>{ if(e.target===$("#modalBg"))closeEditor(); };
+$("#saveEdit").onclick=()=>{
+  const term=$("#fTerm").value.trim(), def=$("#fDef").value.trim();
+  if(!term){ alert("앞면(TERM)을 입력하세요."); return; }
+  if(editIdx===null){ cards().push({term,def,star:false}); state.idx=cards().length-1; }
+  else { const c=cards()[editIdx]; if(c.term!==term){ delete c.pron; delete c.ipa; } c.term=term; c.def=def; }
+  closeEditor(); renderCard(); renderList(); renderSets(); save();
+};
+$("#delCard").onclick=()=>{
+  if(editIdx===null)return;
+  if(!confirm("이 카드를 삭제할까요?"))return;
+  cards().splice(editIdx,1);
+  state.idx=Math.min(state.idx,Math.max(0,cards().length-1));
+  closeEditor(); renderCard(); renderList(); renderSets(); save();
+};
+
+// ---------- Import ----------
+function getDelim(){
+  const v=document.querySelector("input[name=delim]:checked").value;
+  if(v==="tab")return "\t";
+  if(v==="custom")return $("#customDelim").value||"\t";
+  return v;
+}
+function parseImport(){
+  const d=getDelim(), swap=$("#swapCols").checked;
+  return $("#importText").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(line=>{
+    let parts=line.split(d);
+    let term=(parts[0]||"").trim();
+    let def=parts.slice(1).join(d).trim();
+    if(swap)[term,def]=[def,term];
+    return {term,def,star:false};
+  }).filter(c=>c.term);
+}
+function updatePreview(){
+  const rows=parseImport();
+  $("#importPreview").innerHTML="미리보기: <b>"+rows.length+"개</b>"+
+    (rows.length?"<br>"+rows.slice(0,4).map(r=>esc(r.term)+" → "+esc(r.def||"(뜻 없음)")).join("<br>"):"");
+}
+$("#importBtn").onclick=()=>{ $("#importBg").classList.add("open"); $("#importText").focus(); updatePreview(); };
+$("#cancelImport").onclick=()=>$("#importBg").classList.remove("open");
+$("#importBg").onclick=e=>{ if(e.target===$("#importBg"))$("#importBg").classList.remove("open"); };
+["input","change"].forEach(ev=>{
+  $("#importText").addEventListener(ev,updatePreview);
+  document.querySelectorAll("input[name=delim]").forEach(r=>r.addEventListener(ev,updatePreview));
+  $("#customDelim").addEventListener(ev,updatePreview);
+  $("#swapCols").addEventListener(ev,updatePreview);
+});
+$("#doImport").onclick=()=>{
+  const rows=parseImport();
+  if(!rows.length){ alert("가져올 내용이 없어요."); return; }
+  if($("#importTarget").value==="new"){
+    const name=prompt("새 단어장 이름:", "가져온 단어장")||"가져온 단어장";
+    const id=nid(); state.sets.push({id,name,cards:rows}); state.current=id;
+  } else {
+    cards().push(...rows);
+  }
+  state.idx=0; $("#importBg").classList.remove("open"); $("#importText").value="";
+  save(); refreshAll();
+  alert(rows.length+"개를 가져왔어요!");
+};
+
+// ---------- Backup: JSON export / import + file auto-save ----------
+function downloadText(filename, text){
+  const a=document.createElement("a");
+  const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$("#exportJson").onclick=()=>{ downloadText("flashcards-backup.json", JSON.stringify(state,null,2)); };
+$("#importJson").onclick=()=>$("#importJsonFile").click();
+$("#importJsonFile").onchange=async(e)=>{
+  const f=e.target.files[0]; if(!f){ return; }
+  try{
+    const data=JSON.parse(await f.text());
+    if(!data || !Array.isArray(data.sets) || !data.sets.length) throw 0;
+    if(!confirm("불러오면 현재 데이터를 덮어씁니다. 계속할까요?\n(먼저 '내보내기'로 백업을 권장해요)")){ e.target.value=""; return; }
+    state=Object.assign({idx:0,track:false,showDefs:true,mode:"study"}, data);
+    if(!state.sets.find(s=>s.id===state.current)) state.current=state.sets[0].id;
+    state.idx=0; save(); refreshAll();
+    alert("불러왔어요! 단어장 "+state.sets.length+"개를 복원했어요.");
+  }catch(err){ alert("불러오기 실패: 올바른 백업 JSON 파일이 아니에요."); }
+  e.target.value="";
+};
+
+// File System Access API (Chrome/Edge) — auto-write to a chosen .json file
+const FS_OK = "showSaveFilePicker" in window;
+var fileHandle=null, pendingHandle=null, autoTimer=null;
+function scheduleAutoSave(){ if(!fileHandle) return; clearTimeout(autoTimer); autoTimer=setTimeout(writeToFile,800); }
+async function ensurePerm(h,write){ const o={mode:write?"readwrite":"read"}; if(await h.queryPermission(o)==="granted") return true; return (await h.requestPermission(o))==="granted"; }
+async function writeToFile(){
+  if(!fileHandle) return;
+  try{ if(!await ensurePerm(fileHandle,true)) return;
+    const w=await fileHandle.createWritable(); await w.write(JSON.stringify(state,null,2)); await w.close();
+  }catch(e){ console.warn("자동저장 실패",e); }
+}
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open("fc_db",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction("kv","readwrite"); t.objectStore("kv").put(v,k); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); }
+async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction("kv","readonly"); const q=t.objectStore("kv").get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+function updateAutoSaveUI(){
+  const b=$("#autosaveBtn");
+  if(!FS_OK){ b.style.display="none"; return; }
+  if(fileHandle){ b.textContent="🔗 자동저장: 켜짐"; b.classList.add("primary"); }
+  else if(pendingHandle){ b.textContent="🔁 자동저장 다시 연결"; b.classList.remove("primary"); }
+  else { b.textContent="🔗 파일 자동저장"; b.classList.remove("primary"); }
+}
+async function enableAutoSave(){
+  try{
+    fileHandle=await window.showSaveFilePicker({suggestedName:"flashcards-backup.json",types:[{description:"JSON",accept:{"application/json":[".json"]}}]});
+    await writeToFile(); await idbSet("handle",fileHandle); pendingHandle=null; updateAutoSaveUI();
+    alert("연결됐어요! 이제 단어를 바꿀 때마다 이 파일에 자동 저장돼요.");
+  }catch(e){}
+}
+$("#autosaveBtn").onclick=async()=>{
+  if(fileHandle){ if(confirm("파일 자동저장을 끌까요?")){ fileHandle=null; idbSet("handle",null); updateAutoSaveUI(); } return; }
+  if(pendingHandle){ if(await ensurePerm(pendingHandle,true)){ fileHandle=pendingHandle; pendingHandle=null; await writeToFile(); updateAutoSaveUI(); } return; }
+  enableAutoSave();
+};
+(async()=>{
+  if(!FS_OK){ updateAutoSaveUI(); return; }
+  try{ const h=await idbGet("handle");
+    if(h){ pendingHandle=h; if(await h.queryPermission({mode:"readwrite"})==="granted"){ fileHandle=h; pendingHandle=null; } }
+  }catch(e){}
+  updateAutoSaveUI();
+})();
+
+// Keep a second copy in IndexedDB on every save (extra recovery path)
+var idbTimer=null;
+function mirrorIDB(){ clearTimeout(idbTimer); idbTimer=setTimeout(()=>{ idbSet("state",state).catch(()=>{}); },500); }
+
+// Ask the browser to NOT auto-evict our storage when disk is low
+(async()=>{ try{ if(navigator.storage&&navigator.storage.persist){ if(!(await navigator.storage.persisted())) await navigator.storage.persist(); } }catch(e){} })();
+
+// If localStorage was empty at startup, auto-restore from the IndexedDB copy
+(async()=>{
+  if(HAD_LS) return;
+  try{
+    const backup=await idbGet("state");
+    if(backup && Array.isArray(backup.sets) && backup.sets.some(s=>s.cards&&s.cards.length)){
+      state=Object.assign({idx:0,track:false,showDefs:true,mode:"study"},backup);
+      if(!state.sets.find(s=>s.id===state.current)) state.current=state.sets[0].id;
+      state.idx=0; localStorage.setItem(KEY,JSON.stringify(state)); refreshAll();
+      alert("브라우저 저장소가 비어 있어 백업본에서 자동 복구했어요 ✅");
+    }
+  }catch(e){}
+})();
+
+// ---------- QUIZ (multiple choice) ----------
+let quiz=null;
+function startQuiz(){
+  const pool=cards().filter(c=>c.def&&c.term);
+  if(pool.length<4){ $("#quizArea").innerHTML=card_msg("객관식은 뜻이 있는 카드가 4개 이상 필요해요. (현재 "+pool.length+"개)"); return; }
+  quiz={ q:shuffleArr(pool), i:0, score:0, answered:false };
+  renderQuiz();
+}
+function card_msg(msg){ return `<div class="qcard"><div style="margin:auto;text-align:center;color:var(--muted);font-size:16px">${msg}</div></div>`; }
+function renderQuiz(){
+  if(quiz.i>=quiz.q.length){ renderQuizResult(); return; }
+  const c=quiz.q[quiz.i];
+  const wrongs=shuffleArr(cards().filter(x=>x!==c&&x.def)).slice(0,3);
+  const opts=shuffleArr([c,...wrongs]);
+  $("#quizArea").innerHTML=`
+    <div class="qcard">
+      <div class="qbar"><span>객관식 ${quiz.i+1} / ${quiz.q.length}</span><span class="score">점수 ${quiz.score}</span></div>
+      <div class="qprompt">다음 뜻으로 알맞은 것은?</div>
+      <div class="qterm">${bold(c.term)}</div>
+      <div class="opts">${opts.map((o,k)=>`<button class="opt" data-k="${k}">${bold(o.def)}</button>`).join("")}</div>
+      <div class="qfoot"><button class="pill primary" id="qNext" style="display:none">다음 →</button></div>
+    </div>`;
+  const btns=$("#quizArea").querySelectorAll(".opt");
+  btns.forEach((b,k)=>b.onclick=()=>{
+    if(quiz.answered)return; quiz.answered=true;
+    const chosen=opts[k];
+    btns.forEach((bb,kk)=>{ bb.disabled=true; if(opts[kk]===c)bb.classList.add("correct"); });
+    if(chosen===c){ quiz.score++; } else { b.classList.add("wrong"); }
+    $("#qNext").style.display="";
+    speak(c.term);
+  });
+  $("#qNext").onclick=()=>{ quiz.i++; quiz.answered=false; renderQuiz(); };
+}
+function renderQuizResult(){
+  const pct=Math.round(quiz.score/quiz.q.length*100);
+  $("#quizArea").innerHTML=`<div class="qcard result">
+    <div class="big">${quiz.score} / ${quiz.q.length}</div>
+    <div class="scoreline"><div style="width:${pct}%"></div></div>
+    <p style="color:var(--muted)">정답률 ${pct}%</p>
+    <button class="pill primary" id="qRestart" style="margin-top:10px">다시 풀기</button>
+  </div>`;
+  $("#qRestart").onclick=startQuiz;
+}
+
+// ---------- TEST (written / 받아쓰기) ----------
+let test=null;
+function startTest(){
+  const pool=cards().filter(c=>c.term);
+  if(pool.length<1){ $("#testArea").innerHTML=card_msg("받아쓰기할 카드가 없어요."); return; }
+  test={ q:shuffleArr(pool), i:0, score:0, done:false };
+  renderTest();
+}
+function renderTest(){
+  if(test.i>=test.q.length){ renderTestResult(); return; }
+  const c=test.q[test.i];
+  $("#testArea").innerHTML=`
+    <div class="qcard">
+      <div class="qbar"><span>받아쓰기 ${test.i+1} / ${test.q.length}</span><span class="score">점수 ${test.score}</span></div>
+      <div class="qprompt">뜻을 보고 영어 단어/표현을 입력하세요</div>
+      <div class="qterm">${bold(c.def||"(뜻 없음)")}</div>
+      <input class="tinput" id="tin" placeholder="여기에 입력 후 Enter" autocomplete="off">
+      <div class="feedback" id="tfb"></div>
+      <div class="qfoot">
+        <button class="pill" id="tShow">모르겠어요</button>
+        <button class="pill primary" id="tCheck">확인 (Enter)</button>
+      </div>
+    </div>`;
+  const inp=$("#tin"); inp.focus();
+  const check=()=>{
+    if(test.done)return; test.done=true;
+    const ok=norm(inp.value)===norm(c.term);
+    const fb=$("#tfb");
+    if(ok){ test.score++; fb.className="feedback ok"; fb.textContent="정답! ✓"; }
+    else { fb.className="feedback no"; fb.innerHTML="오답 ✗ <span class='answer-was'>정답: "+esc(plain(c.term))+"</span>"; }
+    inp.disabled=true; speak(c.term);
+    $("#tCheck").textContent="다음 →"; test.done="next";
+  };
+  const advance=()=>{ test.i++; test.done=false; renderTest(); };
+  $("#tCheck").onclick=()=>{ if(test.done==="next")advance(); else check(); };
+  $("#tShow").onclick=()=>{ if(test.done)return; inp.value=plain(c.term); check(); };
+  inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); if(test.done==="next")advance(); else check(); } });
+}
+function renderTestResult(){
+  const pct=Math.round(test.score/test.q.length*100);
+  $("#testArea").innerHTML=`<div class="qcard result">
+    <div class="big">${test.score} / ${test.q.length}</div>
+    <div class="scoreline"><div style="width:${pct}%"></div></div>
+    <p style="color:var(--muted)">정답률 ${pct}%</p>
+    <button class="pill primary" id="tRestart" style="margin-top:10px">다시 풀기</button>
+  </div>`;
+  $("#tRestart").onclick=startTest;
+}
+
+// ---------- Keyboard (study only) ----------
+document.addEventListener("keydown",e=>{
+  if($("#modalBg").classList.contains("open")||$("#importBg").classList.contains("open"))return;
+  if(state.mode!=="study")return;
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA")return;
+  if(e.key==="ArrowLeft")go(-1);
+  else if(e.key==="ArrowRight")go(1);
+  else if(e.key===" "){ e.preventDefault(); if(cards().length)card.classList.toggle("flipped"); }
+  else if(e.key==="s"||e.key==="S"){ if(cards()[state.idx]) speak(cards()[state.idx].term); }
+});
+
+// ---------- Refresh ----------
+function refreshAll(){ renderSets(); renderCard(); renderList(); syncTrack();
+  if(state.mode==="quiz")startQuiz(); if(state.mode==="test")startTest(); }
+
+// init
+$("#toggleDefs").textContent=state.showDefs?"Hide definitions":"Show definitions";
+// restore active tab
+document.querySelectorAll(".tab").forEach(t=>{ const on=t.dataset.mode===(state.mode||"study"); t.classList.toggle("on",on); $("#panel-"+t.dataset.mode).classList.toggle("on",on); });
+refreshAll();
+</script>
+</body>
+</html>
